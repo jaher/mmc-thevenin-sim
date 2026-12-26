@@ -1,0 +1,66 @@
+name: Test and publish MMC
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: '3.11'
+      - run: python -m pip install numpy==1.26.4 playwright
+      - run: command -v google-chrome || command -v chromium || python -m playwright install --only-shell chromium
+      - run: python -m unittest -v
+      - run: python verify_site.py
+      - name: Stamp the tested revision
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        run: echo "$GITHUB_SHA" > docs/revision.txt
+      - uses: actions/upload-pages-artifact@v5.0.1
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        with:
+          path: docs
+
+  publish:
+    needs: test
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: github-pages
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: '3.11'
+      - run: python -m pip install playwright
+      - run: command -v google-chrome || command -v chromium || python -m playwright install --only-shell chromium
+      - uses: actions/deploy-pages@v5.0.1
+        id: deploy
+      - name: Check deployed revision, files, chart pixels and controls
+        env:
+          PAGE_URL: ${{ steps.deploy.outputs.page_url }}
+        run: python verify_site.py "$PAGE_URL"
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: live-waveforms
+          path: waveforms.png
+          if-no-files-found: error
