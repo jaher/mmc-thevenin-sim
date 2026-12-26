@@ -45,8 +45,8 @@ The simulation returns 7,201 endpoint samples and 7,200 gate intervals. The arm 
 | DC ideal source | 100 kV, capable of sourcing and sinking current |
 | DC loop impedance, both conductors combined | 0.35 Ω and 12 mH |
 | Each upper or lower arm | 0.16 Ω and 18 mH in series with 49 cells |
-| Individual capacitor | 8 mF, precharged to 100,000/49 V (2,040.816 V) |
-| Initial state | All currents, PI integrators and prior cycle voltage errors zero, phase A at positive crest, first mask computed at t = 0 |
+| Individual capacitor | 8 mF, precharged to $\frac{100{,}000}{49}\,\mathrm{V}$ (2,040.816 V) |
+| Initial state | All currents, PI integrators and prior cycle voltage errors zero, phase A at positive crest, first mask computed at $t=0$ |
 | Grid active power target | Linear 0 to −16 MW over 0–60 ms, hold until 120 ms, linear to +32 MW at 200 ms, hold until 360 ms |
 | Grid reactive power target | 0 Mvar throughout |
 | Control and modulation | 20 kHz, synchronous sampling, zero-order hold on gates |
@@ -54,51 +54,109 @@ The simulation returns 7,201 endpoint samples and 7,200 gate intervals. The arm 
 
 ## Circuit and signs
 
-For phase k, the upper current flows from DC+ to the phase node. The lower current flows from there to DC−. AC current i flows from converter to grid. Positive DC current I enters the converter at DC+. Thus positive AC power denotes export. The AC star is floating, so the sum of phase currents is zero. The DC source absorbs power during import.
+For phase $k$, the upper current $i_{\mathrm{u}}$ flows from DC+ to the phase node. The lower current $i_{\ell}$ flows from there to DC−. AC current $i$ flows from converter to grid. Positive DC current $I$ enters the converter at DC+. Thus positive AC power denotes export. The AC star is floating, so the sum of phase currents is zero. The DC source absorbs power during import.
 
-The following equations use elementwise phase quantities, with e the vector of ideal phase-to-neutral grid voltages and Π the projection that removes the three-phase mean. Subscripts u and l denote upper and lower arms. V is the converter's DC terminal voltage.
+Phase quantities are applied elementwise. At time $t$, the ideal phase-to-neutral grid voltage vector $e$ follows from frequency $f$ and line-to-line RMS voltage $V_{\mathrm{LL}}$. The projection $\Pi$ removes the three-phase mean from a vector $y$, with $\mathbf{1}$ the three-entry vector of ones.
 
-```text
-θk = 2π f t − 2π k/3,   k = 0,1,2        e_k = √(2/3) V_LL cos θk
-i = i_u − i_l                             z = (i_u + i_l)/2
-i_u = z + i/2                             i_l = z − i/2
-I = Σ_k z_k = Σ_k i_u,k = Σ_k i_l,k       Π y = y − mean(y)
+$$
+\begin{aligned}
+\theta_k &= 2\pi f t - \frac{2\pi k}{3}, \qquad k\in\{0,1,2\}, \\
+e_k &= \sqrt{\frac{2}{3}}\, V_{\mathrm{LL}}\cos\theta_k, \\
+\Pi y &= y - \operatorname{mean}(y)\,\mathbf{1}.
+\end{aligned}
+$$
 
-C dv_j/dt = s_j i_arm,   s_j ∈ {0,1}      u_arm = Σ_j s_j v_j
-S_arm = Σ_j v_j                           V = E_dc − R_dc I − L_dc dI/dt
+Let $z$ denote the circulating current in each leg. The arm currents and DC current satisfy
 
-L_arm dz/dt = (V − u_u − u_l)/2 − R_arm z
-(L_s + L_arm/2) di/dt = Π[(u_l − u_u)/2 − e] − (R_s + R_arm/2) i
-```
+$$
+\begin{aligned}
+i &= i_{\mathrm{u}} - i_{\ell}, & z &= \frac{i_{\mathrm{u}}+i_{\ell}}{2}, \\
+i_{\mathrm{u}} &= z + \frac{i}{2}, & i_{\ell} &= z - \frac{i}{2}.
+\end{aligned}
+\tag{1}
+$$
 
-The DC current derivative couples all three z equations through the common series inductance. Substitution gives the mass matrix L_arm Id + (L_dc/2) 11ᵀ. The six stored arm currents have five independent degrees of freedom under the three-wire constraint. Grid and DC currents follow from KCL, so duplicating them as independent states would overconstrain the circuit.
+$$
+I = \sum_{k=0}^{2} z_k
+  = \sum_{k=0}^{2} i_{\mathrm{u},k}
+  = \sum_{k=0}^{2} i_{\ell,k}.
+\tag{2}
+$$
 
-In [mmc.py](mmc.py), x stacks the six currents. D and Z map x to i and z. The matrix K maps arm driving voltages to current derivatives on the constrained subspace. With gate masks fixed for a step h, the midpoint inserted voltage equals the initial inserted sum plus h n i_mid/(2C), where n counts inserted cells in that arm. This eliminates the capacitor unknowns from a 6 × 6 linear solve. Every capacitor then receives its own update h s_j i_mid/C. A positive current charges inserted cells. Bypassed cells hold their voltage.
+For cell $j$ of an arm, $C$ is the capacitance, $v_j$ the capacitor voltage and $s_j$ the insertion state. The inserted voltage $u_{\mathrm{arm}}$ depends on the gate mask, while $S_{\mathrm{arm}}$ sums all cells. An overdot denotes a time derivative.
+
+$$
+\begin{aligned}
+C\dot v_j &= s_j i_{\mathrm{arm}}, \qquad s_j\in\{0,1\}, \\
+u_{\mathrm{arm}} &= \sum_{j=1}^{49} s_j v_j, \qquad
+S_{\mathrm{arm}} = \sum_{j=1}^{49} v_j.
+\end{aligned}
+\tag{3}
+$$
+
+The ideal DC source voltage is $E_{\mathrm{dc}}$ and the converter terminal voltage is $V$. Resistance and inductance subscripts $\mathrm{dc}$, $\mathrm{arm}$ and $s$ denote the DC loop, each arm and each AC grid phase, respectively. The upper and lower inserted voltages are $u_{\mathrm{u}}$ and $u_{\ell}$.
+
+$$
+V = E_{\mathrm{dc}} - R_{\mathrm{dc}} I - L_{\mathrm{dc}}\dot I.
+\tag{4}
+$$
+
+$$
+L_{\mathrm{arm}}\dot z = \frac{V-u_{\mathrm{u}}-u_{\ell}}{2} - R_{\mathrm{arm}} z.
+\tag{5}
+$$
+
+$$
+\left(L_s+\frac{L_{\mathrm{arm}}}{2}\right)\dot i = \Pi\!\left[\frac{u_{\ell}-u_{\mathrm{u}}}{2}-e\right] - \left(R_s+\frac{R_{\mathrm{arm}}}{2}\right)i.
+\tag{6}
+$$
+
+The DC current derivative couples all three $z$ equations through the common series inductance. Substitution gives the mass matrix $L_{\mathrm{arm}}\mathbf{I}_3 + \frac{L_{\mathrm{dc}}}{2}\mathbf{1}\mathbf{1}^{\mathsf T}$, where $\mathbf{I}_3$ is the identity matrix. The six stored arm currents have five independent degrees of freedom under the three-wire constraint. Grid and DC currents follow from KCL, so duplicating them as independent states would overconstrain the circuit.
+
+In [mmc.py](mmc.py), $x$ stacks the six currents. $D$ and $Z$ map $x$ to $i$ and $z$. The matrix $K$ maps arm driving voltages to current derivatives on the constrained subspace. With gate masks fixed for a step $h$, the midpoint inserted voltage equals the initial inserted sum plus $\frac{h n i_{\mathrm{mid}}}{2C}$, where $n$ counts inserted cells in that arm and $i_{\mathrm{mid}}$ is its midpoint current. This eliminates the capacitor unknowns from a $6 \times 6$ linear solve. Every capacitor then receives its own update $\Delta v_j = \frac{h s_j i_{\mathrm{mid}}}{C}$. A positive current charges inserted cells. Bypassed cells hold their voltage.
 
 ## Controller
 
-The grid angle is known exactly, so no PLL is needed. The amplitude-invariant Park transform has rows cos θ and −sin θ scaled by 2/3. Set E to phase peak, L = L_s + L_arm/2, R = R_s + R_arm/2 and ω = 2π f. With current error ε and PI state ξ, the commanded differential voltage is
+The grid angle is known exactly, so no PLL is needed. The amplitude-invariant Park transform has rows $\cos\theta$ and $-\sin\theta$ scaled by $\frac{2}{3}$. Let $E$ be the phase peak and define the effective inductance, resistance and angular frequency by
 
-```text
-[id*, iq*] = [P*, −Q*] / (1.5 E)
-u_dq = [E, 0] + 1200 L ε + ξ + ω L [−iq, id]
-ξ_next = ξ + h_control 1200 R ε
-a_k = u_d cos θk − u_q sin θk
-```
+$$
+L = L_s + \frac{L_{\mathrm{arm}}}{2}, \qquad
+R = R_s + \frac{R_{\mathrm{arm}}}{2}, \qquad
+\omega = 2\pi f.
+$$
 
-For each leg let b_u and b_l be the trailing 400-sample averages of S_arm − E_dc in volts. The common voltage m regulates z. Mean error corrects leg energy and differential error adds an in-phase fundamental to exchange energy between the arms.
+Stars mark references. Active and reactive power commands $P^\ast$ and $Q^\ast$ set the direct and quadrature current references. With current error $\varepsilon$, PI state $\xi$ and control interval $h_{\mathrm{control}}$, the controller computes the differential voltage $u_{dq}$ and its phase command $a_k$.
 
-```text
-z* = P*/(3 E_dc) − 0.006 (b_u + b_l)/2 + 0.016 (b_u − b_l) cos θk
-m  = (E_dc − R_dc I)/2 − R_arm z + 35 (z − z*)
-u_u* = m − a_k                      u_l* = m + a_k
-```
+$$
+\begin{aligned}
+\begin{bmatrix} i_d^\ast \\ i_q^\ast \end{bmatrix}
+&= \frac{1}{1.5 E}\begin{bmatrix} P^\ast \\ -Q^\ast \end{bmatrix}, \\
+u_{dq} &= \begin{bmatrix} E \\ 0 \end{bmatrix} + 1200 L\varepsilon + \xi + \omega L \begin{bmatrix} -i_q \\ i_d \end{bmatrix}, \\
+\xi_{\mathrm{next}} &= \xi + 1200 h_{\mathrm{control}} R\varepsilon, \\
+a_k &= u_d\cos\theta_k - u_q\sin\theta_k.
+\end{aligned}
+$$
 
-The 35 Ω proportional feedback damps circulating current, including the 100 Hz component. There is no dedicated resonant controller. Each requested voltage divided by the measured arm mean cell voltage is rounded to nearest integer (ties to even) and clipped to 0…49. At each sample, insert the lowest-voltage cells for nonnegative current and highest for negative current. Equal voltages use stable cell order. The mask holds until the next control instant.
+For each leg let $b_{\mathrm{u}}$ and $b_{\ell}$ be the trailing 400-sample averages of $S_{\mathrm{arm}} - E_{\mathrm{dc}}$ in volts. The common voltage $m$ regulates $z$. Mean error corrects leg energy and differential error adds an in-phase fundamental to exchange energy between the arms.
+
+$$
+\begin{aligned}
+z^\ast &= \frac{P^\ast}{3 E_{\mathrm{dc}}} - 0.006\,\frac{b_{\mathrm{u}}+b_{\ell}}{2} + 0.016\,(b_{\mathrm{u}}-b_{\ell})\cos\theta_k, \\
+m &= \frac{E_{\mathrm{dc}}-R_{\mathrm{dc}}I}{2} - R_{\mathrm{arm}}z + 35\,(z-z^\ast), \\
+u_{\mathrm{u}}^\ast &= m - a_k, \qquad u_{\ell}^\ast = m + a_k.
+\end{aligned}
+$$
+
+The 35 Ω proportional feedback damps circulating current, including the 100 Hz component. There is no dedicated resonant controller. Each requested voltage divided by the measured arm mean cell voltage is rounded to nearest integer (ties to even) and clipped to $[0,49]$. At each sample, insert the lowest-voltage cells for nonnegative current and highest for negative current. Equal voltages use stable cell order. The mask holds until the next control instant.
 
 ## Numerical checks
 
-For 320 ms ≤ t < 360 ms, ripple is 100 × (maximum − minimum) / mean. The window includes 800 samples per trace.
+For $320\,\mathrm{ms} \le t < 360\,\mathrm{ms}$, each trace has 800 samples. The peak-to-peak ripple as a percentage of the arm mean is
+
+$$
+\mathrm{Ripple}\,(\%) =
+100\,\frac{\max S_{\mathrm{arm}} - \min S_{\mathrm{arm}}}{\operatorname{mean}(S_{\mathrm{arm}})}.
+$$
 
 | Arm | Mean (kV) | Peak-to-peak (kV) | Ripple (%) |
 |---|---:|---:|---:|
@@ -111,15 +169,17 @@ For 320 ms ≤ t < 360 ms, ripple is 100 × (maximum − minimum) / mean. The wi
 
 Mean AC power moved from −16.042 MW over 100–120 ms to +31.984 MW and −0.00255 Mvar in the final window. Phase RMS currents were 369.40, 369.10 and 369.50 A. Their range was 0.108% of their mean. Mean DC voltage and current were 99.887 kV and 322.00 A. All arm means were within 0.16% of the nominal DC voltage. The largest simultaneous spread within one arm across the entire run was 2.374 V.
 
-The stored energy and net input power include **all** series inductors, resistances and cell capacitors.
+Stored energy $W$ and net input power $p$ include **all** series inductors, resistances and cell capacitors. Here the capacitor sum covers all 294 cells. The cumulative residual uses the midpoint power $p_{\mathrm{mid},r}$ of each step $r$ up to time $t$.
 
-```text
-W = (C Σ v_j² + L_arm xᵀx + L_s iᵀi + L_dc I²)/2
-p = E_dc I − eᵀi − R_arm xᵀx − R_s iᵀi − R_dc I²
-residual(t) = W(t) − W(0) − Σ h p_mid
-```
+$$
+\begin{aligned}
+W &= \frac{1}{2}\left(C\sum_{j=1}^{294}v_j^2 + L_{\mathrm{arm}}x^{\mathsf T}x + L_s i^{\mathsf T}i + L_{\mathrm{dc}} I^2\right), \\
+p &= E_{\mathrm{dc}}I - e^{\mathsf T}i - R_{\mathrm{arm}}x^{\mathsf T}x - R_s i^{\mathsf T}i - R_{\mathrm{dc}} I^2, \\
+\operatorname{residual}(t) &= W(t)-W(0)-\sum_{r=1}^{t/h} h\,p_{\mathrm{mid},r}.
+\end{aligned}
+$$
 
-The maximum cumulative mismatch was 1.02 × 10⁻⁸ J over 7.63 MJ of absolute AC energy transfer. The largest midpoint KVL residual was 1.82 × 10⁻¹⁰ V, and the largest absolute sum of grid currents was 7.62 × 10⁻¹² A. These residuals check algebraic consistency. For a step sensitivity check, two 25 µs solves per gate interval changed arm means by at most 77 V, peak-to-peak values by at most 26 V and mean DC current by 0.073 A. Rounding near a switching threshold can change subsequent selections across numerical libraries.
+The maximum cumulative mismatch was $1.02 \times 10^{-8}\,\mathrm{J}$ over 7.63 MJ of absolute AC energy transfer. The largest midpoint KVL residual was $1.82 \times 10^{-10}\,\mathrm{V}$, and the largest absolute sum of grid currents was $7.62 \times 10^{-12}\,\mathrm{A}$. These residuals check algebraic consistency. For a step sensitivity check, two 25 µs solves per gate interval changed arm means by at most 77 V, peak-to-peak values by at most 26 V and mean DC current by 0.073 A. Rounding near a switching threshold can change subsequent selections across numerical libraries.
 
 ## Limits
 

@@ -52,7 +52,7 @@ small{font-size:15px;color:var(--muted);font-weight:500;letter-spacing:0}
 .caption{margin:14px 2px 36px}
 .caption a{flex:none}
 section+section{padding:45px 0 16px;border-top:1px solid var(--line)}
-.scroll,pre{overflow:auto}
+.scroll{overflow:auto}
 table{border-collapse:collapse;width:100%;font-size:15px;font-variant-numeric:tabular-nums}
 td,th{text-align:right;padding:13px 24px;white-space:nowrap}
 th:first-child{text-align:left}
@@ -63,7 +63,6 @@ tbody tr:hover{background:#f1f6ff}
 dl{display:grid;grid-template-columns:auto 1fr;gap:12px;font-size:15px;margin:0}
 dt{color:var(--muted)}dd{margin:0;text-align:right;font-weight:600}
 summary{cursor:pointer;font-weight:650}
-pre{background:#142643;color:#e4eeff;border-radius:12px;padding:20px;line-height:1.9}
 footer{margin-top:50px;border-top:1px solid var(--line);padding:24px 0}
 @media(max-width:890px){
  .intro,.bar{flex-direction:column;align-items:start}
@@ -86,4 +85,19 @@ footer{margin-top:50px;border-top:1px solid var(--line);padding:24px 0}
  .bar h2{font-size:19px}.bar{gap:12px}
  .picker{gap:10px}.tip{font-size:10px;padding:7px}
  td,th{padding:10px 14px}
+}
+
+.equations{max-width:915px;margin:18px 0}
+.eq{display:grid;grid-template-columns:32px 170px 1fr;align-items:center;gap:12px;padding:18px 24px}
+.eq+.eq{border-top:1px solid var(--line)}
+.eq b{font-size:14px}
+.number{font:600 13px ui-monospace,monospace;color:var(--blue)}
+.terms{display:flex;flex-wrap:wrap;align-items:center;gap:16px 42px}
+.terms .katex-display{margin:0}
+[data-tex]{font-family:Georgia,serif;color:var(--ink)}
+p [data-tex]{display:inline-block}
+p [data-tex] .katex{font-size:1.08em}
+@media(max-width:760px){
+ .eq{grid-template-columns:auto 1fr;gap:12px 8px;padding:16px}
+ .terms{grid-column:1/-1;justify-content:center;gap:14px 24px;font-size:15px}
 }

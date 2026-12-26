@@ -8,6 +8,10 @@
 <link rel="icon" href="mark.svg">
 <link rel="stylesheet" href="style.css">
 <script src="plots.js" defer></script>
+<link id="katex-css" rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.19.2/dist/katex.min.css" integrity="sha384-pHXqrv3W6LFGpC4ffQEL90CJmTBI3rdcCWFOTfFiHrD3lMEY5zC3v4hYBhS2YGIi" crossorigin="anonymous">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.19.2/dist/katex.min.js" integrity="sha384-e3vlPAvhDRdkx+oYeJja1PD+npQ2/+zdMck4nH0/fqHOCK2iDt9S3/RYjeuZwKFJ" crossorigin="anonymous"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.19.2/dist/contrib/auto-render.min.js" integrity="sha384-bjyGPfbij8/NDKJhSGZNP/khQVgtHUE5exjm4Ydllo42FwIgYsdLO2lXGmRBf5Mz" crossorigin="anonymous"></script>
+<script defer src="equations.js"></script>
 </head>
 <body>
 <header><div class="wrap">
@@ -62,7 +66,7 @@
 </tbody></table></div>
 <p class="fine">Ripple is peak-to-peak voltage divided by the arm mean across 800 samples. All means are within 0.16% of the 100 kV target. Mean DC terminal voltage was 99.887 kV.</p>
 <h3>Full-run checks</h3>
-<p>Across all 7,200 steps, the maximum energy mismatch was 1.02 × 10⁻⁸ J against 7.63 MJ of absolute AC energy transfer. Peak loop residual was 1.82 × 10⁻¹⁰ V and peak phase current sum was 7.62 × 10⁻¹² A. The largest simultaneous cell spread within any arm was 2.374 V.</p>
+<p>Across all 7,200 steps, the maximum energy mismatch was <span data-tex="1.02 \times 10^{-8}\,\mathrm{J}">1.02 × 10⁻⁸ J</span> against 7.63 MJ of absolute AC energy transfer. Peak loop residual was <span data-tex="1.82 \times 10^{-10}\,\mathrm{V}">1.82 × 10⁻¹⁰ V</span> and peak phase current sum was <span data-tex="7.62 \times 10^{-12}\,\mathrm{A}">7.62 × 10⁻¹² A</span>. The largest simultaneous cell spread within any arm was 2.374 V.</p>
 <a href="metrics.json">View numerical results ↗</a>
 </section>
 <section id="model">
@@ -85,14 +89,54 @@
 <p>The power reference ramps from zero to −16 MW in 60 ms, holds to 120 ms, then ramps to +32 MW by 200 ms and holds. Reactive power is set to zero. A synchronous dq current PI uses the known grid angle. One-cycle arm voltage errors adjust circulating current references. Proportional feedback damps circulating currents, including their second harmonic.</p>
 <p>The controller rounds each requested arm voltage divided by its mean cell voltage. It inserts the lowest-voltage cells when charging and the highest when discharging.</p>
 <details open><summary>Circuit equations</summary>
-<p>Upper current flows from DC+ to the phase node, lower current from the node to DC−. The AC current i flows to the grid. In each phase, z is the circulating current and u is the inserted arm voltage. Π subtracts the three-phase mean for the floating neutral.</p>
-<pre>i = iᵤ − iₗ         z = (iᵤ + iₗ) / 2         I = Σ z
-u = Σ sⱼ vⱼ        C dvⱼ/dt = sⱼ i_arm        sⱼ ∈ {0, 1}
-
-V = E_dc − R_dc I − L_dc dI/dt
-L_arm dz/dt = (V − uᵤ − uₗ) / 2 − R_arm z
-(L_s + L_arm/2) di/dt = Π[(uₗ − uᵤ)/2 − e] − (R_s + R_arm/2) i</pre>
-<p>Here e is the AC source vector and V is the DC terminal voltage. The energy check compares stored energy change in all inductors and capacitors with midpoint source work less winding and grid losses. It checks numerical consistency, not hardware performance.</p>
+<p>Upper current <span data-tex="i_{\mathrm{u}}">i<sub>u</sub></span> flows from DC+ to the phase node and lower current <span data-tex="i_{\ell}">i<sub>ℓ</sub></span> from the node to DC−. The AC current <span data-tex="i">i</span> flows to the grid. Each phase <span data-tex="k">k</span> contributes its circulating current <span data-tex="z_k">z<sub>k</sub></span> to the DC current <span data-tex="I">I</span>.</p>
+<div class="panel equations">
+<div class="eq" id="eq-1">
+  <span class="number">(1)</span><b>Phase currents</b>
+  <div class="terms">
+    <span data-tex="i = i_{\mathrm{u}} - i_{\ell}">i = i<sub>u</sub> − i<sub>ℓ</sub></span>
+    <span data-tex="z = \frac{i_{\mathrm{u}} + i_{\ell}}{2}">z = (i<sub>u</sub> + i<sub>ℓ</sub>) / 2</span>
+  </div>
+</div>
+<div class="eq" id="eq-2">
+  <span class="number">(2)</span><b>DC current</b>
+  <div class="terms">
+    <span data-tex="I = \sum_{k=0}^{2} z_k">I = z<sub>0</sub> + z<sub>1</sub> + z<sub>2</sub></span>
+  </div>
+</div>
+<div class="eq" id="eq-3">
+  <span class="number">(3)</span><b>Submodules</b>
+  <div class="terms">
+    <span data-tex="u_{\mathrm{arm}} = \sum_{j=1}^{49} s_j v_j">u<sub>arm</sub> = ∑<sub>j</sub> s<sub>j</sub> v<sub>j</sub></span>
+    <span data-tex="C\dot v_j = s_j i_{\mathrm{arm}}">C dv<sub>j</sub>/dt = s<sub>j</sub> i<sub>arm</sub></span>
+    <span data-tex="s_j \in \{0,1\}">s<sub>j</sub> ∈ {0, 1}</span>
+  </div>
+</div>
+</div>
+<p>In each arm, <span data-tex="u_{\mathrm{arm}}">u<sub>arm</sub></span> is the inserted voltage and <span data-tex="i_{\mathrm{arm}}">i<sub>arm</sub></span> the arm current. Each cell <span data-tex="j">j</span> has capacitance <span data-tex="C">C</span>, voltage <span data-tex="v_j">v<sub>j</sub></span> and insertion state <span data-tex="s_j">s<sub>j</sub></span> (1 inserted, 0 bypassed). A dot denotes a time derivative.</p>
+<p>The ideal DC source voltage <span data-tex="E_{\mathrm{dc}}">E<sub>dc</sub></span> drives the DC loop with terminal voltage <span data-tex="V">V</span>. The upper and lower inserted voltages are <span data-tex="u_{\mathrm{u}}">u<sub>u</sub></span> and <span data-tex="u_{\ell}">u<sub>ℓ</sub></span>. The AC source vector is <span data-tex="e">e</span> and <span data-tex="\Pi">Π</span> subtracts the three-phase mean for the floating neutral.</p>
+<div class="panel equations">
+<div class="eq" id="eq-4">
+  <span class="number">(4)</span><b>DC terminal</b>
+  <div class="terms">
+    <span data-tex="V = E_{\mathrm{dc}} - R_{\mathrm{dc}} I - L_{\mathrm{dc}}\dot I">V = E<sub>dc</sub> − R<sub>dc</sub> I − L<sub>dc</sub> dI/dt</span>
+  </div>
+</div>
+<div class="eq" id="eq-5">
+  <span class="number">(5)</span><b>Circulating current</b>
+  <div class="terms">
+    <span data-tex="L_{\mathrm{arm}}\dot z = \frac{V-u_{\mathrm{u}}-u_{\ell}}{2} - R_{\mathrm{arm}} z">L<sub>arm</sub> dz/dt = (V − u<sub>u</sub> − u<sub>ℓ</sub>)/2 − R<sub>arm</sub> z</span>
+  </div>
+</div>
+<div class="eq" id="eq-6">
+  <span class="number">(6)</span><b>AC grid current</b>
+  <div class="terms">
+    <span data-tex="L\dot i = \Pi\!\left[\frac{u_{\ell}-u_{\mathrm{u}}}{2}-e\right] - R i">L di/dt = Π[(u<sub>ℓ</sub> − u<sub>u</sub>) / 2 − e] − R i</span>
+  </div>
+</div>
+</div>
+<p>The resistance and inductance subscripts <span data-tex="\mathrm{dc}">dc</span>, <span data-tex="\mathrm{arm}">arm</span> and <span data-tex="s">s</span> refer to the DC loop, each arm and each AC grid phase. Equation (6) uses <span data-tex="L = L_s + \frac{L_{\mathrm{arm}}}{2}">L = L<sub>s</sub> + L<sub>arm</sub>/2</span> and <span data-tex="R = R_s + \frac{R_{\mathrm{arm}}}{2}">R = R<sub>s</sub> + R<sub>arm</sub>/2</span>.</p>
+<p>The energy check compares stored energy change in all inductors and capacitors with midpoint source work less winding and grid losses. It checks numerical consistency, not hardware performance.</p>
 </details>
 <p class="fine">Ideal binary switching, balanced sources and precharged capacitors. No dead time, switching losses, protection, PLL dynamics or grid faults.</p>
 <a href="https://github.com/jaher/mmc-thevenin-sim#readme">Equations and reproduction steps ↗</a>
