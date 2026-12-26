@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Explore six arm capacitor voltage sums during a 48 MW power reversal in a switched 50-level modular multilevel converter.">
+<title>Arm capacitor voltages · MMC Lab</title>
+<link rel="icon" href="mark.svg">
+<link rel="stylesheet" href="style.css">
+<script src="plots.js" defer></script>
+</head>
+<body>
+<header><div class="wrap">
+<a class="brand" href="#waveforms"><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="9" fill="#215be5"/><path d="M5 19h5v-7h5v-5h5v7h5v7h4M5 26h5v-6h5v-5h5v6h5v6h4" fill="none" stroke="white" stroke-width="2" stroke-linejoin="round"/></svg>MMC Lab</a>
+<nav><a href="#waveforms">Waveforms</a><a href="#validation">Validation</a><a href="#model">Model</a></nav>
+<a class="repo" href="https://github.com/jaher/mmc-thevenin-sim">GitHub ↗</a>
+</div></header>
+<main class="wrap">
+<section id="waveforms">
+<div class="intro">
+<div><div class="kicker">50-level MMC &nbsp; / &nbsp; Thévenin grids</div>
+<h1>Arm capacitor voltages</h1>
+<p>A three-phase power reversal from <b>−16 MW</b> to <b>+32 MW</b> with 294 individually switched submodules.</p></div>
+<a class="download" href="run.csv" download><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M10 2v11m-5-5 5 5 5-5M3 13v4h14v-4"/></svg>Download CSV</a>
+</div>
+<div class="panel">
+<div id="sums" class="chart">
+<div class="bar"><h2>Sum of capacitor voltages</h2><div class="ranges"></div></div>
+<div class="legend"></div>
+<div class="graph"><img src="sums.png" alt="Six capacitor sums oscillate about 100 kV, with the largest excursions during export."></div>
+</div>
+<div class="summary">
+<div>DC source<strong>100 <small>kV</small></strong></div>
+<div>AC grid · line to line<strong>50 <small>kV RMS</small></strong></div>
+<div>Submodules per arm<strong>49 <small>half-bridges</small></strong></div>
+<div>Final ripple · all arms<strong>3.85–3.88 <small>%</small></strong></div>
+</div>
+</div>
+<div class="caption"><span>Each trace includes all 49 capacitors, even when bypassed. Select a legend entry to toggle its trace.</span><a href="sums.png">Static plot ↗</a></div>
+
+<div class="panel chart" id="signals">
+<div class="bar"><h2>Supporting signals</h2><div class="ranges"></div></div>
+<div class="picker"><select aria-label="Supporting signal">
+<option>Active power</option><option>Arm currents</option><option>AC grid voltage</option><option>AC grid current</option><option>DC terminal voltage</option><option>DC current</option><option>Cell voltages · A upper</option><option>Insertion counts</option></select><div class="legend"></div></div>
+<div class="graph"><img src="signals.png" alt="Arm currents, insertion counts, AC and DC waveforms, A upper capacitor range and active power."></div>
+</div>
+<div class="caption"><span id="signal-note">Positive active power flows into the AC source. The reference crosses zero at 146.67 ms.</span><a href="signals.png">All signals ↗</a></div>
+</section>
+<section id="validation">
+<div class="kicker">Validation &nbsp; / &nbsp; 320–360 ms</div>
+<h2>Final two grid cycles</h2>
+<p>Mean export was <b>31.984 MW</b> at −0.003 Mvar. Phase currents were 369.40, 369.10 and 369.50 A RMS, a spread of 0.108% of their mean.</p>
+<div class="panel scroll"><table>
+<thead><tr><th>Arm</th><th>Mean (kV)</th><th>Min (kV)</th><th>Max (kV)</th><th>Peak-to-peak (kV)</th><th>Ripple (%)</th></tr></thead>
+<tbody id="values">
+<tr><th>A upper</th><td>99.846</td><td>97.950</td><td>101.822</td><td>3.872</td><td>3.878</td></tr>
+<tr><th>A lower</th><td>99.840</td><td>97.941</td><td>101.812</td><td>3.871</td><td>3.878</td></tr>
+<tr><th>B upper</th><td>99.968</td><td>98.073</td><td>101.924</td><td>3.850</td><td>3.851</td></tr>
+<tr><th>B lower</th><td>99.968</td><td>98.079</td><td>101.923</td><td>3.844</td><td>3.846</td></tr>
+<tr><th>C upper</th><td>99.948</td><td>98.057</td><td>101.922</td><td>3.865</td><td>3.867</td></tr>
+<tr><th>C lower</th><td>99.941</td><td>98.056</td><td>101.918</td><td>3.862</td><td>3.864</td></tr>
+</tbody></table></div>
+<p class="fine">Ripple is peak-to-peak voltage divided by the arm mean across 800 samples. All means are within 0.16% of the 100 kV target. Mean DC terminal voltage was 99.887 kV.</p>
+<h3>Full-run checks</h3>
+<p>Across all 7,200 steps, the maximum energy mismatch was 1.02 × 10⁻⁸ J against 7.63 MJ of absolute AC energy transfer. Peak loop residual was 1.82 × 10⁻¹⁰ V and peak phase current sum was 7.62 × 10⁻¹² A. The largest simultaneous cell spread within any arm was 2.374 V.</p>
+<a href="metrics.json">View numerical results ↗</a>
+</section>
+<section id="model">
+<div class="kicker">Model &nbsp; / &nbsp; Case 01</div>
+<h2>Two Thévenin sources, six arms</h2>
+<p>Each arm can insert 0 through 49 half-bridge cells, giving 50 nominal voltage levels. The simulation tracks every cell voltage and every binary switch state. The DC source can supply or absorb power.</p>
+<div class="panel specs">
+<dl><dt>Base rating</dt><dd>40 MVA · 50 Hz</dd>
+<dt>AC source</dt><dd>50 kV line-to-line RMS</dd>
+<dt>Per-phase grid</dt><dd>0.20 Ω · 8 mH</dd>
+<dt>DC source</dt><dd>100 kV · 0.35 Ω · 12 mH</dd>
+<dt>Each arm</dt><dd>0.16 Ω · 18 mH</dd></dl>
+<dl><dt>Cell capacitor</dt><dd>8 mF · 2,040.82 V precharge</dd>
+<dt>Initial currents</dt><dd>All zero · phase A at crest</dd>
+<dt>Solver</dt><dd>Implicit midpoint · 50 µs</dd>
+<dt>Gate update</dt><dd>20 kHz · nearest level</dd>
+<dt>Run length</dt><dd>360 ms · 18 cycles</dd></dl>
+</div>
+<h3>Power and balancing</h3>
+<p>The power reference ramps from zero to −16 MW in 60 ms, holds to 120 ms, then ramps to +32 MW by 200 ms and holds. Reactive power is set to zero. A synchronous dq current PI uses the known grid angle. One-cycle arm voltage errors adjust circulating current references. Proportional feedback damps circulating currents, including their second harmonic.</p>
+<p>The controller rounds each requested arm voltage divided by its mean cell voltage. It inserts the lowest-voltage cells when charging and the highest when discharging.</p>
+<details open><summary>Circuit equations</summary>
+<p>Upper current flows from DC+ to the phase node, lower current from the node to DC−. The AC current i flows to the grid. In each phase, z is the circulating current and u is the inserted arm voltage. Π subtracts the three-phase mean for the floating neutral.</p>
+<pre>i = iᵤ − iₗ         z = (iᵤ + iₗ) / 2         I = Σ z
+u = Σ sⱼ vⱼ        C dvⱼ/dt = sⱼ i_arm        sⱼ ∈ {0, 1}
+
+V = E_dc − R_dc I − L_dc dI/dt
+L_arm dz/dt = (V − uᵤ − uₗ) / 2 − R_arm z
+(L_s + L_arm/2) di/dt = Π[(uₗ − uᵤ)/2 − e] − (R_s + R_arm/2) i</pre>
+<p>Here e is the AC source vector and V is the DC terminal voltage. The energy check compares stored energy change in all inductors and capacitors with midpoint source work less winding and grid losses. It checks numerical consistency, not hardware performance.</p>
+</details>
+<p class="fine">Ideal binary switching, balanced sources and precharged capacitors. No dead time, switching losses, protection, PLL dynamics or grid faults.</p>
+<a href="https://github.com/jaher/mmc-thevenin-sim#readme">Equations and reproduction steps ↗</a>
+</section>
+</main>
+<footer><div class="wrap">MMC Lab &nbsp; / &nbsp; 50-level converter simulation <a href="#waveforms">Back to top ↑</a></div></footer>
+</body></html>
