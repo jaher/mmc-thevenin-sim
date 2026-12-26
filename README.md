@@ -187,8 +187,10 @@ This case assumes ideal binary half-bridges with no semiconductor losses, dead t
 
 ## Publishing and verification
 
-At initial preparation on 26 December 2026, GitHub reported an empty remote and `has_pages: false`. The authoring container had no GitHub login and Pages creation returned HTTP 401. [Current workflow status](https://github.com/jaher/mmc-thevenin-sim/actions/workflows/pages.yml) and the [deployed commit](https://jaher.github.io/mmc-thevenin-sim/revision.txt) supersede that initial observation after publication.
+Use **Settings → Pages → Build and deployment → Source → GitHub Actions** before pushing to main. A branch build can publish a Jekyll rendering of this README over the tested site, even after the custom workflow has deployed successfully.
 
-From a clean main checkout on an authenticated host with GitHub CLI, NumPy and repository permissions for workflow pushes and Pages administration, run `./publish.sh`. It tests, pushes without force, selects **Settings → Pages → GitHub Actions**, watches the run for the pushed SHA, and checks remote main and the deployed bytes. The workflow uploads the static contents of `docs/` plus a revision stamp. Pull requests only run tests. Main deployments also verify the rendered plots and save a screenshot as the live-waveforms artifact.
+From a clean main checkout on an authenticated host with GitHub CLI, NumPy and repository permissions for workflow pushes and Pages administration, run `./publish.sh`. It tests, sets and confirms the Pages source before pushing without force, watches the [workflow run](https://github.com/jaher/mmc-thevenin-sim/actions/workflows/pages.yml) for the pushed SHA, and checks remote main and the [deployed revision](https://jaher.github.io/mmc-thevenin-sim/revision.txt).
+
+The workflow publishes the static contents of `docs/` plus a revision stamp. Pull requests only run tests. Main deployments also check the canonical HTML, rendered plots, KaTeX equations and narrow layout. The live-waveforms artifact contains the waveform and equation screenshots.
 
 To check locally, install Playwright with `python -m pip install playwright` and run `python verify_site.py` with Chromium or Google Chrome on PATH. Alternatively install the browser with `python -m playwright install chromium`. To compare a live deployment with a clean checkout, pass the Pages URL as the first argument. The check requires HTTP 200 and matching bytes for the revision and every site file.

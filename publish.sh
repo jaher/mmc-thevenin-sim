@@ -13,14 +13,23 @@ push_main() {
     git -c credential.helper= -c 'credential.helper=!gh auth git-credential' \
         push "https://github.com/$repo.git" "$sha:refs/heads/main"
 }
-# A brand new repository may need its initial branch before Pages can be enabled.
-push_main
-if [[ $(gh api "repos/$repo" --jq .has_pages) == false ]]; then
+# Switch the source BEFORE the push. Otherwise the same push can also start
+# GitHub's branch build, which publishes the README over the tested artifact.
+has_pages=$(gh api "repos/$repo" --jq .has_pages)
+if [[ $has_pages == false ]]; then
     gh api --method POST "$endpoint" -f build_type=workflow --silent
-elif [[ $(gh api "$endpoint" --jq .build_type) != workflow ]]; then
-    gh api --method PUT "$endpoint" -f build_type=workflow --silent
+else
+    source_type=$(gh api "$endpoint" --jq .build_type)
+    if [[ $source_type != workflow ]]; then
+        gh api --method PUT "$endpoint" -f build_type=workflow --silent
+    fi
 fi
-[[ $(gh api "$endpoint" --jq .build_type) == workflow ]]
+source_type=$(gh api "$endpoint" --jq .build_type)
+if [[ $source_type != workflow ]]; then
+    echo "Pages source is '$source_type'. Select GitHub Actions in Settings > Pages before pushing." >&2
+    exit 1
+fi
+push_main
 run_id=''
 for i in {1..30}; do
     run_id=$(gh api "repos/$repo/actions/runs?head_sha=$sha" --jq \

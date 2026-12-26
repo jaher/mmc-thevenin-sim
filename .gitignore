@@ -2,3 +2,5 @@ __pycache__/
 .venv/
 *.pyc
 /waveforms.png
+/equations.png
+/equations-344.png

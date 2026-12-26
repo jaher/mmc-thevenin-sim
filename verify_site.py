@@ -45,6 +45,37 @@ def verify_bytes(url):
                 sleep(6)
 
 
+def check_document(html):
+    """The canonical URL must serve the artifact, even after byte checks pass."""
+    if html != (ROOT / 'index.html').read_bytes():
+        if b'content="Jekyll' in html:
+            raise AssertionError('A branch build published Jekyll at the root. '
+                                 'Select GitHub Actions in Settings > Pages before pushing.')
+        raise AssertionError(f'Browser received {len(html)} bytes at the root, '
+                             'different from docs/index.html')
+
+
+def check_equations(page):
+    assert page.locator('.eq').count() == 6
+    assert page.locator('.katex-error').count() == 0
+    targets = page.locator('[data-tex]')
+    missing = targets.evaluate_all("""nodes => nodes
+        .filter(n => !n.querySelector('.katex-html') || !n.querySelector('math'))
+        .map(n => n.dataset.tex)""")
+    assert not missing, f'KaTeX failed to render {missing}'
+    assert targets.count() >= 35
+    assert page.locator('.terms .katex-display').count() == 9
+    page.evaluate('document.fonts.ready')
+    # Measure against the available row, including any italic glyph overhang.
+    assert page.locator('.terms .katex-display').evaluate_all("""nodes => nodes.every(n => {
+        const box = n.getBoundingClientRect();
+        const row = n.closest('.terms').getBoundingClientRect();
+        return box.height > 0 && box.width > 0 && box.left >= row.left &&
+               box.left + n.scrollWidth <= row.right && row.right <= innerWidth;
+    })""")
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+
+
 def browser_check(url):
     from playwright.sync_api import sync_playwright
     with sync_playwright() as pw:
@@ -52,9 +83,16 @@ def browser_check(url):
         page = browser.new_page(viewport={'width': 1350, 'height': 940})
         errors = []
         page.on('pageerror', lambda e: errors.append(str(e)))
-        assert page.goto(url).status == 200
+        page.on('console', lambda m: print(m.type, m.text, flush=True)
+                if m.type in ('error', 'warning') else None)
+        page.on('requestfailed', lambda r: print('Request failed', r.url, r.failure, flush=True))
+        response = page.goto(url)
+        assert response.status == 200
+        check_document(response.body())
         canvas = page.locator('#sums canvas')
         canvas.wait_for()
+        page.locator('#signals canvas').wait_for()
+        check_equations(page)
         assert page.locator('#sums .legend [aria-pressed=true]').count() == 6
         # Test actual drawn pixels, independent of legend labels or canvas size.
         counts = canvas.evaluate("""c => {
@@ -84,9 +122,15 @@ def browser_check(url):
             assert page.locator('#signals .legend button').count() == count
         page.set_viewport_size({'width': 390, 'height': 880})
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+        for width, filename in [(1350, 'equations.png'), (344, 'equations-344.png')]:
+            page.set_viewport_size({'width': width, 'height': 940})
+            check_equations(page)
+            page.locator('details').screenshot(path=filename)
         assert not errors, errors
         fallback = browser.new_page(java_script_enabled=False)
-        fallback.goto(url)
+        check_document(fallback.goto(url).body())
+        assert fallback.locator('.terms [data-tex]').evaluate_all(
+            'nodes => nodes.length === 9 && nodes.every(n => n.innerText.trim())')
         assert fallback.locator('.graph img').evaluate_all(
             'imgs => imgs.length===2 && imgs.every(i=>i.complete && i.naturalWidth>1000)')
         browser.close()
